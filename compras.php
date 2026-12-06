@@ -1,6 +1,24 @@
 <?php
 require __DIR__ . '/negocio.php';
 require __DIR__ . '/produtos.php';
+require __DIR__ . '/formularios.php';
+
+$busca = textoQuery('busca');
+$categoria = textoQuery('categoria');
+$categorias = [];
+$opcoes = [];
+$erroBanco = false;
+try {
+    $pdo = conectar();
+    $opcoes = $pdo->query('SELECT DISTINCT categoria FROM produtos ORDER BY categoria')->fetchAll(PDO::FETCH_COLUMN);
+    foreach (listarProdutos($pdo, $busca, $categoria) as $produto) {
+        $categorias[$produto['categoria']][] = $produto;
+    }
+} catch (PDOException $excecao) {
+    error_log($excecao->getMessage());
+    http_response_code(503);
+    $erroBanco = true;
+}
 ?>
 <!DOCTYPE html>
 <html lang="pt-br">
@@ -38,23 +56,56 @@ require __DIR__ . '/produtos.php';
       <p class="lead">Escolha os produtos que deseja comprar.</p>
     </section>
 
+    <?php if (in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)): ?>
+      <a class="btn btn-outline-primary mb-3" href="gerenciar-produtos.php">Gerenciar produtos</a>
+    <?php endif; ?>
+    <?php if ($erroBanco): ?>
+      <p class="alert alert-danger">Catálogo indisponível. Inicie o MySQL e importe mercadinho.sql.</p>
+    <?php else: ?>
+      <form method="get" action="compras.php" class="row g-2 align-items-end mb-4">
+        <label class="col-sm-5">Buscar por nome
+          <input class="form-control" name="busca" value="<?= escaparCampo($busca) ?>">
+        </label>
+        <label class="col-sm-4">Categoria
+          <select class="form-select" name="categoria">
+            <option value="">Todas</option>
+            <?php foreach ($opcoes as $opcao): ?>
+              <option value="<?= escaparCampo($opcao) ?>" <?= $categoria === $opcao ? 'selected' : '' ?>><?= escaparCampo($opcao) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </label>
+        <div class="col-auto">
+          <button class="btn btn-primary">Filtrar</button>
+          <a class="btn btn-outline-secondary" href="compras.php">Limpar</a>
+        </div>
+      </form>
+      <?php if ($categorias === []): ?>
+        <p class="alert alert-info">Nenhum produto encontrado.</p>
+      <?php endif; ?>
+    <?php endif; ?>
+
     <?php foreach ($categorias as $nomeCategoria => $produtos): ?>
       <section class="mb-4">
-        <h2><?= $nomeCategoria ?></h2>
+        <h2><?= escaparCampo($nomeCategoria) ?></h2>
         <div class="row g-3">
           <?php foreach ($produtos as $produto): ?>
             <div class="col-12 col-md-6 col-lg-4">
               <div class="card h-100">
-                <img src="<?= $produto['imagem'] ?>" class="card-img-top product-img"
-                     alt="<?= $produto['nome'] ?>" loading="lazy"
-                     onerror="this.onerror=null;this.src='<?= $produto['imagemLocal'] ?>';">
+                <?php if ($produto['imagem'] !== '' || $produto['imagem_local'] !== ''): ?>
+                  <img src="<?= escaparCampo($produto['imagem'] ?: $produto['imagem_local']) ?>"
+                       class="card-img-top product-img" alt="<?= escaparCampo($produto['nome']) ?>" loading="lazy"
+                       <?php if ($produto['imagem_local'] !== ''): ?>
+                         data-imagem-local="<?= escaparCampo($produto['imagem_local']) ?>"
+                         onerror="this.onerror=null;this.src=this.dataset.imagemLocal;"
+                       <?php endif; ?>>
+                <?php endif; ?>
                 <div class="card-body">
-                  <h3 class="h5 card-title"><?= $produto['nome'] ?></h3>
-                  <p class="card-text"><?= $produto['descricao'] ?><br><strong class="text-success"><?= $produto['preco'] ?></strong></p>
+                  <h3 class="h5 card-title"><?= escaparCampo($produto['nome']) ?></h3>
+                  <p class="card-text"><?= escaparCampo($produto['descricao']) ?><br><strong class="text-success"><?= precoFormatado($produto['preco']) ?></strong></p>
                   <?php if ($produto['disponivel']): ?>
                     <span class="badge text-bg-success">Em estoque</span>
                     <form action="carrinho.php" method="post" class="mt-2">
-                      <input type="hidden" name="produto" value="<?= htmlspecialchars($produto['nome'], ENT_QUOTES, 'UTF-8') ?>">
+                      <input type="hidden" name="produto" value="<?= (int) $produto['id'] ?>">
                       <button class="btn btn-primary" name="acao" value="adicionar">Adicionar</button>
                     </form>
                   <?php else: ?>

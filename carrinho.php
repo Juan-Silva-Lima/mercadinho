@@ -5,22 +5,39 @@ require __DIR__ . '/produtos.php';
 require __DIR__ . '/formularios.php';
 
 $catalogo = [];
-foreach ($categorias as $produtos) {
-    foreach ($produtos as $produto) {
-        $catalogo[$produto['nome']] = $produto;
+$idsPorNome = [];
+$erroBanco = false;
+try {
+    foreach (listarProdutos(conectar()) as $produto) {
+        $catalogo[$produto['id']] = $produto;
+        $idsPorNome[$produto['nome']] = $produto['id'];
+    }
+} catch (PDOException $excecao) {
+    error_log($excecao->getMessage());
+    http_response_code(503);
+    $erroBanco = true;
+}
+
+$carrinho = [];
+$total = 0;
+$removidos = false;
+foreach ($_SESSION['carrinhoMercadinho'] ?? [] as $chave => $quantidade) {
+    // Carrinhos criados antes da E4 usavam o nome como chave.
+    $id = is_int($chave) ? $chave : ($idsPorNome[$chave] ?? 0);
+    if (!empty($catalogo[$id]['disponivel'])) {
+        $carrinho[$id] = ($carrinho[$id] ?? 0) + $quantidade;
+        $total += (float) $catalogo[$id]['preco'] * $quantidade;
+    } else {
+        $removidos = true;
     }
 }
-
-$carrinho = $_SESSION['carrinhoMercadinho'] ?? [];
-$total = 0;
-foreach ($carrinho as $nome => $quantidade) {
-    $preco = str_replace(['R$ ', '.', ','], ['', '', '.'], $catalogo[$nome]['preco']);
-    $total += (float) $preco * $quantidade;
+if (!$erroBanco) {
+    $_SESSION['carrinhoMercadinho'] = $carrinho;
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if (!$erroBanco && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $acao = campoEnviado('acao');
-    $nome = campoEnviado('produto');
+    $id = filter_var(campoEnviado('produto'), FILTER_VALIDATE_INT);
     $quantidade = filter_var(campoEnviado('quantidade'), FILTER_VALIDATE_INT);
 
     if ($acao === 'limpar') {
@@ -32,15 +49,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['mensagemCarrinho'] = 'Compra simulada. Total: R$ ' . number_format($total, 2, ',', '.');
             $carrinho = [];
         }
-    } elseif ($acao === 'adicionar' && isset($catalogo[$nome]) && $catalogo[$nome]['disponivel']) {
-        $carrinho[$nome] = ($carrinho[$nome] ?? 0) + 1;
-    } elseif ($acao === 'remover' && isset($carrinho[$nome])) {
-        unset($carrinho[$nome]);
-    } elseif ($acao === 'atualizar' && isset($carrinho[$nome])) {
+    } elseif ($acao === 'adicionar' && isset($catalogo[$id]) && $catalogo[$id]['disponivel']) {
+        $carrinho[$id] = ($carrinho[$id] ?? 0) + 1;
+    } elseif ($acao === 'remover' && isset($carrinho[$id])) {
+        unset($carrinho[$id]);
+    } elseif ($acao === 'atualizar' && isset($carrinho[$id])) {
         if ($quantidade === false || $quantidade < 1) {
             $_SESSION['mensagemCarrinho'] = 'Informe uma quantidade inteira maior que zero.';
         } else {
-            $carrinho[$nome] = $quantidade;
+            $carrinho[$id] = $quantidade;
         }
     }
 
@@ -88,25 +105,30 @@ unset($_SESSION['mensagemCarrinho']);
       <p class="lead">Confira os produtos que você adicionou.</p>
     </section>
 
+    <?php if ($erroBanco): ?>
+      <p class="alert alert-danger">Carrinho indisponível enquanto o MySQL estiver desconectado.</p>
+    <?php else: ?>
+    <?php if ($removidos): ?>
+      <p class="alert alert-info">Produtos excluídos ou esgotados foram retirados do carrinho.</p>
+    <?php endif; ?>
     <?php if ($carrinho === []): ?>
       <p class="alert alert-info">Seu carrinho está vazio.</p>
     <?php endif; ?>
 
     <div class="row g-3">
-      <?php foreach ($carrinho as $nome => $quantidade): ?>
+      <?php foreach ($carrinho as $id => $quantidade): ?>
         <?php
-        $produto = $catalogo[$nome];
-        $preco = str_replace(['R$ ', '.', ','], ['', '', '.'], $produto['preco']);
-        $subtotal = (float) $preco * $quantidade;
+        $produto = $catalogo[$id];
+        $subtotal = (float) $produto['preco'] * $quantidade;
         ?>
         <div class="col-12 col-md-6 col-lg-4">
           <div class="card h-100">
             <div class="card-body">
-              <h2 class="h5 card-title"><?= escaparCampo($nome) ?></h2>
+              <h2 class="h5 card-title"><?= escaparCampo($produto['nome']) ?></h2>
               <p><?= escaparCampo($produto['descricao']) ?></p>
-              <p>Preço unitário: <?= escaparCampo($produto['preco']) ?></p>
+              <p>Preço unitário: <?= precoFormatado($produto['preco']) ?></p>
               <form action="carrinho.php" method="post" novalidate>
-                <input type="hidden" name="produto" value="<?= escaparCampo($nome) ?>">
+                <input type="hidden" name="produto" value="<?= (int) $id ?>">
                 <label class="form-label">
                   Quantidade
                   <input class="form-control" name="quantidade" type="number" min="1" value="<?= $quantidade ?>">
@@ -134,6 +156,7 @@ unset($_SESSION['mensagemCarrinho']);
         <?php endif; ?>
       </div>
     </div>
+    <?php endif; ?>
   </main>
 
   <footer class="bg-light py-3 text-center">
