@@ -23,6 +23,7 @@ A busca encontra parte do nome e pode ser combinada com o filtro por categoria. 
 
 ## Uso de IA
 
-Usamos o Codex para revisar o projeto existente, consultar o enunciado e o material de PHP básico e aplicar ajustes nas páginas, no catálogo, no formulário de avaliação e no carrinho.
+Usamos o Codex para revisar o projeto existente e consultar o enunciado e o material de PHP básico
 
 Na E4, o Codex ajudou a interpretar o enunciado, implementar a conexão PDO, as operações de produtos e os filtros, e verificar o código.
+
