@@ -158,19 +158,19 @@ try {
             <?php endif; ?>
             <div class="row g-3 mb-3">
               <label class="col-md-6">Nome
-                <input class="form-control" name="nome" maxlength="120" value="<?= escaparCampo($produto['nome']) ?>" required>
+                <input class="form-control" name="nome" placeholder="Ex.: Arroz" maxlength="120" value="<?= escaparCampo($produto['nome']) ?>" required>
               </label>
               <label class="col-md-6">Categoria
-                <input class="form-control" name="categoria" maxlength="80" value="<?= escaparCampo($produto['categoria']) ?>" required>
+                <input class="form-control" name="categoria" placeholder="Ex.: Mercearia" maxlength="80" value="<?= escaparCampo($produto['categoria']) ?>" required>
               </label>
               <label class="col-12">Descrição
-                <textarea class="form-control" name="descricao" maxlength="500" required><?= escaparCampo($produto['descricao']) ?></textarea>
+                <textarea class="form-control" name="descricao" placeholder="Ex.: Arroz tipo 1, pacote de 5 kg" maxlength="500" required><?= escaparCampo($produto['descricao']) ?></textarea>
               </label>
               <label class="col-md-4">Preço em reais
-                <input class="form-control" name="preco" inputmode="decimal" maxlength="11" value="<?= escaparCampo($produto['preco']) ?>" required>
+                <input class="form-control" name="preco" placeholder="Ex.: 24,90" inputmode="decimal" maxlength="11" value="<?= escaparCampo($produto['preco']) ?>" required>
               </label>
               <label class="col-md-8">URL da imagem (opcional)
-                <input class="form-control" type="url" name="imagem" maxlength="500" value="<?= escaparCampo($produto['imagem']) ?>">
+                <input class="form-control" type="url" name="imagem" placeholder="https://exemplo.com/arroz.jpg" maxlength="500" value="<?= escaparCampo($produto['imagem']) ?>">
               </label>
               <label class="col-12">
                 <input class="form-check-input" type="checkbox" name="disponivel" value="1" <?= $produto['disponivel'] ? 'checked' : '' ?>>
